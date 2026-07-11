@@ -38,6 +38,12 @@ def clean_artifact_chars(text: str) -> str:
         out = re.sub(r"  +", " ", out)
     return out
 
+# Base URL for resolving bioRxiv figure graphics to absolute, full-resolution links.
+# When set (via parse_jats_xml(figure_base=...) / the --figure-base CLI flag), figures emit
+# ![](<base>/<hwp-id>.large.jpg) (hwp-id = "F1", "F2", …) instead of the bare, extensionless
+# filename the XML carries (which is a broken link). Opt-in; default None preserves behavior.
+FIGURE_BASE: Optional[str] = None
+
 
 def parse_affiliations_detailed(root: etree.Element) -> Dict[str, Dict[str, Optional[str]]]:
     """Parse detailed affiliation information from JATS XML.
@@ -714,6 +720,10 @@ def parse_figures(
             href = graphic_elem.get('{http://www.w3.org/1999/xlink}href')
             if href:
                 graphic_href = href
+        # highwire hwp:id lives on the <fig> itself (e.g. "F1") — the bioRxiv full-res
+        # figure asset name (F<N>.large.jpg). Note the <graphic> child carries a different
+        # id ("graphic-N"), so read it from the fig element.
+        graphic_id = fig.get('{http://schema.highwire.org/Journal}id')
 
         # Use manifest mapping if available
         file_path = None
@@ -726,6 +736,7 @@ def parse_figures(
             caption=caption,
             graphic_href=graphic_href,
             file_path=file_path,
+            graphic_id=graphic_id,
         )
 
     return figures
@@ -1550,7 +1561,8 @@ def parse_jats_xml(
     manifest_path: Optional[Path] = None,
     no_refs: bool = False,
     no_back: bool = False,
-    image_base: Optional[str] = None
+    image_base: Optional[str] = None,
+    figure_base: Optional[str] = None
 ) -> Article:
     """Parse JATS XML file and return Article object.
 
@@ -1562,6 +1574,8 @@ def parse_jats_xml(
         image_base: Base URL for resolving image-only equation graphics to absolute
             links (e.g. a bioRxiv `.../early/YYYY/MM/DD/<id>` base → `<base>/embed/
             <hwp:id>.gif`). If None, image-only equations emit the bare filename.
+        figure_base: Base URL for resolving figure graphics to full-resolution links
+            (`<base>/<hwp:id>.large.jpg`). If None, figures emit the bare filename.
 
     Returns:
         Article object
@@ -1571,8 +1585,9 @@ def parse_jats_xml(
             or a rate-limit stub served with a .xml URL) — with a clear message instead of
             a cryptic lxml EntityRef error deep in parsing.
     """
-    global IMAGE_BASE
+    global IMAGE_BASE, FIGURE_BASE
     IMAGE_BASE = image_base
+    FIGURE_BASE = figure_base
     try:
         tree = etree.parse(str(xml_path))
         root = tree.getroot()

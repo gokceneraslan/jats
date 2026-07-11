@@ -189,6 +189,16 @@ def setup_convert_args(subparsers) -> ArgumentParser:
             "https://www.biorxiv.org/sites/default/files/highwire/biorxiv/early/YYYY/MM/DD/<id>"
         ),
     )
+    subparser.add_argument(
+        "--figure-base",
+        default=None,
+        help=(
+            "Base URL for full-resolution figure images, so figures link to a real image "
+            "instead of the bare (extensionless, broken) filename. bioRxiv figures live at "
+            "<base>/<hwp-id>.large.jpg, e.g. --figure-base "
+            "https://www.biorxiv.org/content/biorxiv/early/YYYY/MM/DD/<id>"
+        ),
+    )
 
     return subparser
 
@@ -224,6 +234,7 @@ def run_convert(parser: ArgumentParser, args: Namespace) -> None:
         args.xml, manifest_path=args.manifest, no_refs=args.no_refs,
         no_back=getattr(args, "no_back", False),
         image_base=getattr(args, "image_base", None),
+        figure_base=getattr(args, "figure_base", None),
     )
 
     # Convert to markdown
