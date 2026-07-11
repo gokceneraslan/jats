@@ -179,6 +179,16 @@ def setup_convert_args(subparsers) -> ArgumentParser:
         help="Exclude <back> matter (Methods, figure legends, references) — body only",
         default=False,
     )
+    subparser.add_argument(
+        "--image-base",
+        default=None,
+        help=(
+            "Base URL for image-only equation graphics, so they render as image links "
+            "instead of a placeholder. bioRxiv assets live at <base>/embed/<hwp-id>.gif, "
+            "e.g. --image-base "
+            "https://www.biorxiv.org/sites/default/files/highwire/biorxiv/early/YYYY/MM/DD/<id>"
+        ),
+    )
 
     return subparser
 
@@ -213,6 +223,7 @@ def run_convert(parser: ArgumentParser, args: Namespace) -> None:
     article = parse_jats_xml(
         args.xml, manifest_path=args.manifest, no_refs=args.no_refs,
         no_back=getattr(args, "no_back", False),
+        image_base=getattr(args, "image_base", None),
     )
 
     # Convert to markdown
